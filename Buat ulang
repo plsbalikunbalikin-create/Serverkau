@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ulul.ChessID</title>
+  <style>
+    :root {
+      --bg-a: #ffd6be;
+      --bg-b: #ffb38a;
+      --light: #e0f2fe;
+      --dark: #7dd3fc;
+      --border: #0284c7;
+      --sel: #fde047;
+      --ink: #0f172a;
+      --accent: #0ea5e9;
+      --accent-d: #0369a1;
+      --green: #22c55e;
+      --green-d: #15803d;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: linear-gradient(160deg, var(--bg-a), var(--bg-b));
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+
+    .wrap { width: 100%; max-width: 430px; display: flex; flex-direction: column; gap: 8px; }
+
+    .top {
+      background: rgba(255,255,255,0.94);
+      border-radius: 14px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      box-shadow: 0 6px 16px rgba(15,23,42,0.12);
+    }
+
+    .title-box { min-width: 0; }
+    .turn { font-size: 14px; font-weight: 800; }
+    .sub { font-size: 11px; color: #475569; font-weight: 700; }
+
+    .btns { display: flex; gap: 5px; }
+    .mini {
+      border: 0;
+      border-radius: 10px;
+      padding: 7px 9px;
+      font-size: 12px;
+      font-weight: 800;
+      background: #e2e8f0;
+      color: #0f172a;
+      cursor: pointer;
+    }
+    .mini.on { background: #bae6fd; color: #0369a1; }
+
+    .cap {
+      min-height: 28px;
+      background: rgba(255,255,255,0.75);
+      border-radius: 10px;
+      padding: 4px 8px;
+      font-size: 20px;
+      line-height: 1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+    }
+
+    .stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border: 4px solid var(--border);
+      border-radius: 16px;
+      background: var(--dark);
+      box-shadow: 0 12px 28px rgba(2,132,199,0.25);
+    }
+
+    .grid {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: pointer;
+    }
+    .cell.l { background: var(--light); }
+    .cell.d { background: var(--dark); }
+    .cell.sel { background: var(--sel) !important; }
+    .cell.chk { background: #fca5a5 !important; }
+    .cell.last { box-shadow: inset 0 0 0 3px rgba(250,204,21,0.9); }
+
+    .cell.opt::after {
+      content: "";
+      width: 28%;
+      height: 28%;
+      border-radius: 50%;
+      background: rgba(15,23,42,0.35);
+      position: absolute;
+    }
+    .cell.opt.hit::after {
+      width: 82%;
+      height: 82%;
+      background: transparent;
+      border: 4px solid rgba(239,68,68,0.8);
+    }
+
+    .piece {
+      font-size: clamp(32px, 10.8vw, 48px);
+      line-height: 1;
+      transform: scale(1.12) rotate(0deg);
+      transition: transform 0.35s ease;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .piece.w { color: #fff; -webkit-text-stroke: 1.5px #0f172a; }
+    .piece.b { color: #1e293b; }
+    .grid.rot .piece { transform: scale(1.12) rotate(180deg); }
+
+    #svgArrows {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    #bubbles {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .bbl {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: #fff;
+      border: 2px solid #0f172a;
+      border-radius: 10px;
+      padding: 3px 7px;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 3px 0 #0f172a;
+      animation: pop 1.4s ease forwards;
+    }
+    .bbl.atk { background: #fef08a; }
+    .bbl.pan { background: #fee2e2; color: #991b1b; }
+
+    @keyframes pop {
+      0% { opacity: 0; transform: translate(-50%, -65%) scale(0.6); }
+      20% { opacity: 1; transform: translate(-50%, -115%) scale(1.05); }
+      80% { opacity: 1; }
+      100% { opacity: 0; transform: translate(-50%, -135%) scale(0.9); }
+    }
+
+    /* Modal */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 999;
+    }
+    .modal-bg.off { display: none; }
+
+    .card {
+      width: 100%;
+      max-width: 350px;
+      background: #fff;
+      border-radius: 20px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 20px 45px rgba(0,0,0,0.3);
+    }
+    .card h2 { margin: 0; text-align: center; font-size: 20px; }
+    .lbl { font-size: 12px; font-weight: 800; color: #475569; margin-bottom: 4px; }
+
+    .diffs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .diff {
+      border: 2px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      border-radius: 12px;
+      padding: 9px 4px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .diff.active { background: var(--accent); border-color: var(--accent-d); color: #fff; }
+
+    .chk-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 9px 11px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .go-btn {
+      width: 100%;
+      border: 0;
+      border-radius: 14px;
+      padding: 13px;
+      font-size: 15px;
+      font-weight: 900;
+      color: #fff;
+      background: var(--accent);
+      box-shadow: 0 4px 0 var(--accent-d);
+      cursor: pointer;
+    }
+    .go-btn.pvp { background: var(--green); box-shadow: 0 4px 0 var(--green-d); }
+    .go-btn:active { transform: translateY(2px); box-shadow: none; }
+
+    .err-log { font-size: 11px; color: #991b1b; text-align: center; min-height: 14px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="title-box">
+        <div class="turn" id="turnTxt">Giliran Putih</div>
+        <div class="sub" id="subTxt">Bot • Sedang</div>
+      </div>
+      <div class="btns">
+        <button type="button" class="mini on" id="btnArrow" onclick="toggleArrow()">↗️ On</button>
+        <button type="button" class="mini on" id="btnChat" onclick="toggleChat()">💬 On</button>
+        <button type="button" class="mini" onclick="openMenu()">☰</button>
+      </div>
+    </div>
+
+    <div class="cap" id="capTop"></div>
+
+    <div class="stage">
+      <div class="grid" id="grid"></div>
+      <svg id="svgArrows" viewBox="0 0 800 800">
+        <defs>
+          <marker id="mG" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#16a34a"/></marker>
+          <marker id="mR" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#dc2626"/></marker>
+        </defs>
+      </svg>
+      <div id="bubbles"></div>
+    </div>
+
+    <div class="cap" id="capBot"></div>
+    <div class="err-log" id="errLog"></div>
+  </div>
+
+  <div class="modal-bg" id="menuModal">
+    <div class="card">
+      <h2>♟️ Catur Minimalis</h2>
+      <div>
+        <div class="lbl">Pilih Tingkat Bot (Difficulty)</div>
+        <div class="diffs">
+          <button type="button" class="diff" id="d-easy" onclick="setDiff('easy')">Mudah</button>
+          <button type="button" class="diff active" id="d-medium" onclick="setDiff('medium')">Sedang</button>
+          <button type="button" class="diff" id="d-hard" onclick="setDiff('hard')">Sulit</button>
+        </div>
+      </div>
+      <label class="chk-row">
+        <span>Panah Bijak &amp; Bahaya (Bot)</span>
+        <input type="checkbox" id="chkArrow" checked onchange="syncChecks()" />
+      </label>
+      <label class="chk-row">
+        <span>Popchat / Bubble Chat</span>
+        <input type="checkbox" id="chkChat" checked onchange="syncChecks()" />
+      </label>
+      <button type="button" class="go-btn" onclick="startMatch('bot')">🤖 Lawan Bot</button>
+      <button type="button" class="go-btn pvp" onclick="startMatch('pvp')">👥 2 Pemain (Offline)</button>
+    </div>
+  </div>
+
+  <div class="modal-bg off" id="overModal">
+    <div class="card">
+      <h2 id="overTitle">Selesai!</h2>
+      <div id="overMsg" style="text-align:center;font-weight:700;"></div>
+      <button type="button" class="go-btn" onclick="startMatch(G.mode)">Main Lagi</button>
+      <button type="button" class="go-btn pvp" onclick="openMenu()">Kembali ke Menu</button>
+    </div>
+  </div>
+
+  <script>
+    const ICON = {
+      w: { K:"♔", Q:"♕", R:"♖", B:"♗", N:"♘", P:"♙" },
+      b: { K:"♚", Q:"♛", R:"♜", B:"♝", N:"♞", P:"♟" }
+    };
+    const VAL = { P:10, N:30, B:30, R:50, Q:90, K:900 };
+    const ATK_TXT = ["Hayo kau!", "Kena lu!", "Makan nih!", "GG ez!", "Skak dong!"];
+    const PAN_TXT = ["Ampun bang!", "Waduh!", "Lariii!", "Gawat!"];
+
+    const G = {
+      board: [], turn: "w", mode: "bot", diff: "medium",
+      arrow: true, chat: true, sel: null, opts: [], last: null,
+      capW: [], capB: [], over: false, busy: false, timer: null
+    };
+
+    function initBoard() {
+      const back = ["R","N","B","Q","K","B","N","R"];
+      const b = Array.from({length:8}, () => Array(8).fill(null));
+      for (let c = 0; c < 8; c++) {
+        b[0][c] = {c:"b", t:back[c]};
+        b[1][c] = {c:"b", t:"P"};
+        b[6][c] = {c:"w", t:"P"};
+        b[7][c] = {c:"w", t:back[c]};
+      }
+      return b;
+    }
+
+    const clone = b => b.map(r => r.map(x => x ? {...x} : null));
+    const inside = (r,c) => r>=0 && r<8 && c>=0 && c<8;
+
+    function kingPos(b, color) {
+      for (let r=0;r<8;r++) for (let c=0;c<8;c++) if (b[r][c]?.c===color && b[r][c]?.t==="K") return [r,c];
+      return null;
+    }
+
+    function pseudoMoves(b, r, c, atkOnly=false) {
+      const p = b[r][c]; if (!p) return [];
+      const out = [], opp = p.c==="w" ? "b" : "w";
+      const step = (tr,tc) => {
+        if (!inside(tr,tc)) return false;
+        const t = b[tr][tc];
+        if (!t) { out.push({fr:r,fc:c,tr,tc}); return true; }
+        if (t.c===opp) out.push({fr:r,fc:c,tr,tc});
+        return false;
+      };
+      if (p.t==="P") {
+        const d = p.c==="w" ? -1 : 1, sr = p.c==="w" ? 6 : 1;
+        if (!atkOnly && inside(r+d,c) && !b[r+d][c]) {
+          out.push({fr:r,fc:c,tr:r+d,tc:c});
+          if (r===sr && !b[r+d*2][c]) out.push({fr:r,fc:c,tr:r+d*2,tc:c});
+        }
+        for (const dc of [-1,1]) {
+          const tr=r+d, tc=c+dc;
+          if (inside(tr,tc) && (atkOnly || b[tr][tc]?.c===opp)) out.push({fr:r,fc:c,tr,tc});
+        }
+      } else if (p.t==="N") {
+        [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]].forEach(([dr,dc])=>step(r+dr,c+dc));
+      } else if (p.t==="B"||p.t==="R"||p.t==="Q") {
+        const dirs=[];
+        if (p.t!=="R") dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+        if (p.t!=="B") dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+        dirs.forEach(([dr,dc])=>{ let tr=r+dr,tc=c+dc; while(step(tr,tc)){tr+=dr;tc+=dc;} });
+      } else {
+        for (let dr=-1;dr<=1;dr++) for (let dc=-1;dc<=1;dc++) if (dr||dc) step(r+dr,c+dc);
+      }
+      return out;
+    }
+
+    function applyM(b, m) {
+      const nb = clone(b);
+      const pc = nb[m.fr][m.fc];
+      nb[m.tr][m.tc] = pc; nb[m.fr][m.fc] = null;
+      if (pc?.t==="P" && (m.tr===0||m.tr===7)) pc.t="Q";
+      return nb;
+    }
+
+    function inCheck(b, color) {
+      const k = kingPos(b, color); if (!k) return false;
+      const opp = color==="w" ? "b" : "w";
+      for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+        if (b[r][c]?.c===opp && pseudoMoves(b,r,c,true).some(m=>m.tr===k[0]&&m.tc===k[1])) return true;
+      }
+      return false;
+    }
+
+    function legalMoves(b, color) {
+      const res = [];
+      for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+        if (b[r][c]?.c!==color) continue;
+        for (const m of pseudoMoves(b,r,c)) if (!inCheck(applyM(b,m), color)) res.push(m);
+      }
+      return res;
+    }
+
+    function evalB(b) {
+      let s=0;
+      for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+        const p=b[r][c]; if (!p) continue;
+        s += (p.c==="b"?1:-1) * (VAL[p.t] + (r>=2&&r<=5&&c>=2&&c<=5?2:0));
+      }
+      return s;
+    }
+
+    function botPick(b, color, depth) {
+      const mvs = legalMoves(b, color); if (!mvs.length) return null;
+      if (depth===0) return mvs[Math.floor(Math.random()*mvs.length)];
+      const maxing = color==="b";
+      let best = mvs[0], bestS = maxing ? -1e9 : 1e9;
+      const mm = (bd, d, isM, a, bt) => {
+        const c = isM?"b":"w", list = legalMoves(bd,c);
+        if (!list.length) return inCheck(bd,c) ? (isM?-9999:9999) : 0;
+        if (d===0) return evalB(bd);
+        if (isM) {
+          let v=-1e9;
+          for (const m of list) { v=Math.max(v,mm(applyM(bd,m),d-1,false,a,bt)); a=Math.max(a,v); if(bt<=a)break; }
+          return v;
+        }
+        let v=1e9;
+        for (const m of list) { v=Math.min(v,mm(applyM(bd,m),d-1,true,a,bt)); bt=Math.min(bt,v); if(bt<=a)break; }
+        return v;
+      };
+      for (const m of [...mvs].sort(()=>Math.random()-0.5)) {
+        const sc = depth===1 ? evalB(applyM(
